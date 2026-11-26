@@ -61,4 +61,45 @@ export class OrderEntity {
       deliveryAddress,
     );
   }
+
+  withStatus(nextStatus: OrderStatus): OrderEntity {
+    if (
+      nextStatus !== 'PENDING_PAYMENT' &&
+      nextStatus !== 'PAID' &&
+      nextStatus !== 'CANCELLED'
+    ) {
+      throw new InvalidCartError('El estado de orden indicado no es válido');
+    }
+    if (this.status === nextStatus) {
+      return this;
+    }
+    if (this.status === 'CANCELLED') {
+      throw new InvalidCartError(
+        'No se puede modificar el estado de un pedido cancelado',
+      );
+    }
+    if (this.status === 'PAID' && nextStatus !== 'PAID') {
+      throw new InvalidCartError(
+        'No se puede cancelar un pedido que ya fue pagado',
+      );
+    }
+    return new OrderEntity(
+      this.id,
+      this.orderNumber,
+      this.userId,
+      this.checkoutMode,
+      this.items,
+      this.totalItems,
+      this.subtotal,
+      this.discountAmount,
+      this.estimatedShipping,
+      this.taxes,
+      this.totalFinal,
+      this.promoCode,
+      nextStatus,
+      this.createdAt,
+      this.storeProfileId,
+      this.deliveryAddress,
+    );
+  }
 }

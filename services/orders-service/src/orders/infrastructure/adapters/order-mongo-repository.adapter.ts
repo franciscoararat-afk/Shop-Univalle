@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Types, type HydratedDocument, type Model } from 'mongoose';
 import { CartItemEntity } from '../../domain/entities/cart-item.entity.js';
-import { OrderEntity } from '../../domain/entities/order.entity.js';
+import { OrderEntity, type OrderStatus } from '../../domain/entities/order.entity.js';
 import type { OrderRepository } from '../../domain/ports/order.repository.js';
 import { OrderMongoDocument } from '../persistence/order-mongo.schema.js';
 
@@ -125,6 +125,36 @@ export class OrderMongoRepositoryAdapter implements OrderRepository {
       return record ? this.toEntity(record) : null;
     } catch {
       return this.memoryOrders.find((o) => o.id === id) ?? null;
+    }
+  }
+
+  async updateStatus(
+    id: string,
+    status: OrderStatus,
+  ): Promise<OrderEntity | null> {
+    if (!this.isMongoConnected() || !Types.ObjectId.isValid(id)) {
+      const index = this.memoryOrders.findIndex((o) => o.id === id);
+      if (index === -1) return null;
+      const updated = this.memoryOrders[index].withStatus(status);
+      this.memoryOrders[index] = updated;
+      return updated;
+    }
+
+    try {
+      const record = await this.orderModel
+        .findByIdAndUpdate(
+          id,
+          { $set: { status } },
+          { new: true, runValidators: true },
+        )
+        .exec();
+      return record ? this.toEntity(record) : null;
+    } catch {
+      const index = this.memoryOrders.findIndex((o) => o.id === id);
+      if (index === -1) return null;
+      const updated = this.memoryOrders[index].withStatus(status);
+      this.memoryOrders[index] = updated;
+      return updated;
     }
   }
 

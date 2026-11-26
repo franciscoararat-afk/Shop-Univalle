@@ -19,6 +19,7 @@ export interface CartSummary {
 const VALID_PROMO_CODES: Record<string, number> = {
   UNIVALLE10: 0.1,
   UNIVALLE20: 0.2,
+  UV2026: 0.15,
   UV75: 0.15,
 };
 
@@ -169,7 +170,7 @@ export class CartEntity {
     const rate = VALID_PROMO_CODES[normalized];
     if (rate === undefined) {
       throw new InvalidCartError(
-        'Código promocional no válido. Prueba con UNIVALLE10 o UV75.',
+        'Código promocional no válido. Prueba con UNIVALLE10, UV2026 o UV75.',
       );
     }
 

@@ -21,6 +21,7 @@ interface ModerationPageProps {
   onBack: () => void
   onOpenProfile?: () => void
   onOpenHistory?: () => void
+  onOpenMyProducts?: () => void
   onOpenManage?: () => void
   onOpenCart?: () => void
   onLogout?: () => void
@@ -61,6 +62,7 @@ function ModerationPage({
   onBack,
   onOpenProfile,
   onOpenHistory,
+  onOpenMyProducts,
   onOpenManage,
   onOpenCart,
   onLogout,
@@ -267,13 +269,22 @@ function ModerationPage({
               HISTORIAL
             </button>
           )}
+          {onOpenMyProducts && (
+            <button
+              type="button"
+              className="uv-header-tab"
+              onClick={onOpenMyProducts}
+            >
+              MIS PRODUCTOS
+            </button>
+          )}
           {onOpenManage && (
             <button
               type="button"
               className="uv-header-tab"
               onClick={onOpenManage}
             >
-              GESTIÓN
+              CREAR PRODUCTO
             </button>
           )}
           <button type="button" className="uv-header-tab active">

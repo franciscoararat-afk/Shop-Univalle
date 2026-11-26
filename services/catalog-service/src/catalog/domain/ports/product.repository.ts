@@ -11,4 +11,5 @@ export interface ProductRepository {
 	save(product: ProductEntity): Promise<ProductEntity>;
 	update(product: ProductEntity, profileId: string): Promise<ProductEntity | null>;
 	setActive(id: string, active: boolean, profileId?: string): Promise<ProductEntity | null>;
+	adjustStock(id: string, delta: number): Promise<ProductEntity | null>;
 }

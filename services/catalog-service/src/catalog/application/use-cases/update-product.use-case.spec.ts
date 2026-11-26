@@ -35,6 +35,7 @@ describe('UpdateProductUseCase', () => {
 		save: jest.fn(),
 		update: jest.fn(async (product) => product),
 		setActive: jest.fn(),
+		adjustStock: jest.fn(),
 	};
 	const useCase = new UpdateProductUseCase(products, categories);
 

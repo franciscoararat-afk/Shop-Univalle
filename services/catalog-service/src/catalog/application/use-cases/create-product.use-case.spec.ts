@@ -22,7 +22,9 @@ describe('CreateProductUseCase', () => {
 		countImageReferences: jest.fn(),
 		updateCategoryName: jest.fn(),
 		save: jest.fn(async (product) => product),
+		update: jest.fn(),
 		setActive: jest.fn(),
+		adjustStock: jest.fn(),
 	};
 	const useCase = new CreateProductUseCase(products, categories);
 

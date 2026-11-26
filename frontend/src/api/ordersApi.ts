@@ -187,3 +187,19 @@ export function fetchCustomerOrders(
     'No se pudo cargar el historial de pedidos.',
   )
 }
+
+export function updateCustomerOrderStatus(
+  orderId: string,
+  status: 'PAID' | 'CANCELLED',
+  accessToken: string,
+): Promise<OrderReceipt> {
+  return requestJson(
+    `/api/orders/${encodeURIComponent(orderId)}/status`,
+    accessToken,
+    'No se pudo actualizar el estado del pedido.',
+    {
+      ...jsonBody({ status }),
+      method: 'PATCH',
+    },
+  )
+}

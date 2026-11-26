@@ -23,6 +23,7 @@ describe('DeactivateCategoryUseCase', () => {
 		save: jest.fn(),
 		update: jest.fn(),
 		setActive: jest.fn(),
+		adjustStock: jest.fn(),
 	};
 	const useCase = new DeactivateCategoryUseCase(categories, products);
 

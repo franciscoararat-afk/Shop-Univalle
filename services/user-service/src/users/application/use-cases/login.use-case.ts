@@ -50,7 +50,7 @@ export class LoginUseCase {
 		return {
 			accessToken,
 			tokenType: 'Bearer',
-			expiresIn: 3600,
+			expiresIn: 86400,
 			user: {
 				id: user.id ?? '',
 				name: user.name,

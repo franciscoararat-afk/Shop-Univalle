@@ -4,7 +4,6 @@ import {
 	Controller,
 	Delete,
 	Get,
-	Inject,
 	NotFoundException,
 	Param,
 	Patch,
@@ -13,6 +12,8 @@ import {
 	Req,
 	UseGuards,
 } from '@nestjs/common';
+import { AdjustProductStockUseCase } from '../../application/use-cases/adjust-product-stock.use-case.js';
+import { CountProductImageReferencesUseCase } from '../../application/use-cases/count-product-image-references.use-case.js';
 import { CreateProductUseCase } from '../../application/use-cases/create-product.use-case.js';
 import { GetProductUseCase } from '../../application/use-cases/get-product.use-case.js';
 import { ListProductsUseCase } from '../../application/use-cases/list-products.use-case.js';
@@ -23,7 +24,6 @@ import {
 	type ProductData,
 } from '../../domain/entities/product.entity.js';
 import { CategoryNotFoundError } from '../../application/errors/category.errors.js';
-import { PRODUCT_REPOSITORY, type ProductRepository } from '../../domain/ports/product.repository.js';
 import type { Request } from 'express';
 import { AdminAuthGuard, CatalogAuthGuard } from './admin-auth.guard.js';
 
@@ -39,8 +39,8 @@ export class ProductsController {
 		private readonly listProducts: ListProductsUseCase,
 		private readonly setProductActive: SetProductActiveUseCase,
 		private readonly updateProduct: UpdateProductUseCase,
-		@Inject(PRODUCT_REPOSITORY)
-		private readonly productRepository: ProductRepository,
+		private readonly adjustProductStock: AdjustProductStockUseCase,
+		private readonly countProductImageReferences: CountProductImageReferencesUseCase,
 	) {}
 
 	@Get()
@@ -67,8 +67,14 @@ export class ProductsController {
 	async countImageReferences(
 		@Query('imageUrl') imageUrl: string,
 	) {
-		if (!imageUrl) throw new BadRequestException('La imagen no es válida');
-		return { references: await this.productRepository.countImageReferences(imageUrl) };
+		try {
+			return { references: await this.countProductImageReferences.count(imageUrl) };
+		} catch (error) {
+			if (error instanceof InvalidProductError) {
+				throw new BadRequestException(error.message);
+			}
+			throw error;
+		}
 	}
 
 	@Get(':id')
@@ -134,6 +140,27 @@ export class ProductsController {
 		return product;
 	}
 
+	@Patch(':id/stock')
+	@UseGuards(CatalogAuthGuard)
+	async adjustStock(
+		@Param('id') id: string,
+		@Body() input: { delta?: unknown },
+	) {
+		try {
+			const product = await this.adjustProductStock.execute(
+				id,
+				Number(input?.delta),
+			);
+			if (!product) throw new NotFoundException('Product not found');
+			return product;
+		} catch (error) {
+			if (error instanceof InvalidProductError) {
+				throw new BadRequestException(error.message);
+			}
+			throw error;
+		}
+	}
+
 	@Patch(':id')
 	@UseGuards(CatalogAuthGuard)
 	async update(
@@ -174,15 +201,21 @@ export class ProductsController {
 		if (typeof input.imageUrl !== 'string' || !input.imageUrl) {
 			throw new BadRequestException('La imagen anterior no es válida');
 		}
-		const product = await this.getProduct.execute(id);
-		if (!product || product.profileId !== request.user.sub) {
-			throw new NotFoundException('Product not found');
+		try {
+			const result = await this.countProductImageReferences.isSafeToDelete(
+				id,
+				input.imageUrl,
+				request.user.sub,
+			);
+			if (!result.found) {
+				throw new NotFoundException('Product not found');
+			}
+			return { safeToDelete: result.safeToDelete };
+		} catch (error) {
+			if (error instanceof InvalidProductError) {
+				throw new BadRequestException(error.message);
+			}
+			throw error;
 		}
-		if (product.imageUrl === input.imageUrl) return { safeToDelete: false };
-		const references = await this.productRepository.countImageReferences(
-			input.imageUrl,
-			id,
-		);
-		return { safeToDelete: references === 0 };
 	}
 }

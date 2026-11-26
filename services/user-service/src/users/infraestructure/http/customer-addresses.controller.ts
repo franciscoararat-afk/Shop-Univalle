@@ -6,101 +6,73 @@ import {
 	Get,
 	NotFoundException,
 	Param,
-	Post,
 	Patch,
+	Post,
 	Req,
 	UseGuards,
 } from '@nestjs/common';
-import { InjectModel } from '@nestjs/mongoose';
-import { randomUUID } from 'node:crypto';
-import type { Model } from 'mongoose';
+import { AddCustomerAddressUseCase } from '../../application/use-cases/add-customer-address.use-case.js';
+import { DeleteCustomerAddressUseCase } from '../../application/use-cases/delete-customer-address.use-case.js';
+import { GetCustomerAccountUseCase } from '../../application/use-cases/get-customer-account.use-case.js';
+import { SelectCustomerAddressUseCase } from '../../application/use-cases/select-customer-address.use-case.js';
+import {
+	AddressDomainError,
+	type CreateCustomerAddressInput,
+} from '../../domain/entities/customer-address.entity.js';
 import type { AuthenticatedRequest } from './user-auth.guard.js';
 import { UserAuthGuard } from './user-auth.guard.js';
-import {
-	type CustomerAddress,
-	UserMongoDocument,
-} from '../persistence/user-mongo.schema.js';
 
 @Controller('users/me')
 @UseGuards(UserAuthGuard)
 export class CustomerAddressesController {
 	constructor(
-		@InjectModel(UserMongoDocument.name)
-		private readonly userModel: Model<UserMongoDocument>,
+		private readonly getCustomerAccount: GetCustomerAccountUseCase,
+		private readonly addCustomerAddress: AddCustomerAddressUseCase,
+		private readonly selectCustomerAddress: SelectCustomerAddressUseCase,
+		private readonly deleteCustomerAddress: DeleteCustomerAddressUseCase,
 	) {}
 
 	@Get()
 	async getCurrentUser(@Req() request: AuthenticatedRequest) {
-		const user = await this.userModel
-			.findById(request.user.sub)
-			.select('nombre email rol addresses selectedAddressId')
-			.lean()
-			.exec();
-		if (!user) {
+		const account = await this.getCustomerAccount.execute(request.user.sub);
+		if (!account) {
 			throw new NotFoundException('No se encontró la cuenta');
 		}
-		return {
-			id: String(user._id),
-			name: user.nombre,
-			email: user.email,
-			role: String(user.rol) === 'ADMINISTRADOR'
-				? 'ADMINISTRATIVO'
-				: user.rol,
-			addresses: user.addresses ?? [],
-			selectedAddressId: user.selectedAddressId ?? null,
-		};
+		return account;
 	}
 
 	@Get('addresses')
 	async list(@Req() request: AuthenticatedRequest) {
-		const user = await this.userModel
-			.findById(request.user.sub)
-			.select('addresses selectedAddressId')
-			.lean()
-			.exec();
-		if (!user) {
+		const account = await this.getCustomerAccount.execute(request.user.sub);
+		if (!account) {
 			throw new NotFoundException('No se encontró la cuenta');
 		}
 		return {
-			addresses: user.addresses ?? [],
-			selectedAddressId: user.selectedAddressId ?? null,
+			addresses: account.addresses,
+			selectedAddressId: account.selectedAddressId,
 		};
 	}
 
 	@Post('addresses')
 	async add(
 		@Req() request: AuthenticatedRequest,
-		@Body() input: { label?: unknown; address?: unknown; details?: unknown },
+		@Body() input: CreateCustomerAddressInput,
 	) {
-		if (
-			typeof input.label !== 'string' ||
-			!input.label.trim() ||
-			input.label.trim().length > 40 ||
-			typeof input.address !== 'string' ||
-			!input.address.trim() ||
-			input.address.trim().length > 240 ||
-			(input.details !== undefined &&
-				(typeof input.details !== 'string' || input.details.trim().length > 240))
-		) {
-			throw new BadRequestException('Completa una etiqueta y dirección válidas');
+		try {
+			const book = await this.addCustomerAddress.execute(
+				request.user.sub,
+				input,
+			);
+			if (!book) {
+				throw new NotFoundException('No se encontró la cuenta');
+			}
+			return book;
+		} catch (error) {
+			if (error instanceof AddressDomainError) {
+				throw new BadRequestException(error.message);
+			}
+			throw error;
 		}
-		const user = await this.userModel.findById(request.user.sub).exec();
-		if (!user) {
-			throw new NotFoundException('No se encontró la cuenta');
-		}
-		const address: CustomerAddress = {
-			id: randomUUID(),
-			label: input.label.trim(),
-			address: input.address.trim(),
-			details: typeof input.details === 'string' ? input.details.trim() : '',
-		};
-		user.addresses = [...(user.addresses ?? []), address];
-		user.selectedAddressId = address.id;
-		await user.save();
-		return {
-			addresses: user.addresses,
-			selectedAddressId: user.selectedAddressId,
-		};
 	}
 
 	@Patch('addresses/:id/select')
@@ -108,19 +80,17 @@ export class CustomerAddressesController {
 		@Req() request: AuthenticatedRequest,
 		@Param('id') addressId: string,
 	) {
-		const user = await this.userModel.findById(request.user.sub).exec();
-		if (!user) {
+		const result = await this.selectCustomerAddress.execute(
+			request.user.sub,
+			addressId,
+		);
+		if (result.status === 'ACCOUNT_NOT_FOUND') {
 			throw new NotFoundException('No se encontró la cuenta');
 		}
-		if (!(user.addresses ?? []).some((address) => address.id === addressId)) {
+		if (result.status === 'ADDRESS_NOT_FOUND') {
 			throw new NotFoundException('No se encontró la dirección indicada');
 		}
-		user.selectedAddressId = addressId;
-		await user.save();
-		return {
-			addresses: user.addresses,
-			selectedAddressId: user.selectedAddressId,
-		};
+		return result.book;
 	}
 
 	@Delete('addresses/:id')
@@ -128,24 +98,16 @@ export class CustomerAddressesController {
 		@Req() request: AuthenticatedRequest,
 		@Param('id') addressId: string,
 	) {
-		const user = await this.userModel.findById(request.user.sub).exec();
-		if (!user) {
+		const result = await this.deleteCustomerAddress.execute(
+			request.user.sub,
+			addressId,
+		);
+		if (result.status === 'ACCOUNT_NOT_FOUND') {
 			throw new NotFoundException('No se encontró la cuenta');
 		}
-		const addresses = (user.addresses ?? []).filter(
-			(address) => address.id !== addressId,
-		);
-		if (addresses.length === (user.addresses ?? []).length) {
+		if (result.status === 'ADDRESS_NOT_FOUND') {
 			throw new NotFoundException('No se encontró la dirección indicada');
 		}
-		user.addresses = addresses;
-		if (user.selectedAddressId === addressId) {
-			user.selectedAddressId = addresses[0]?.id ?? null;
-		}
-		await user.save();
-		return {
-			addresses: user.addresses,
-			selectedAddressId: user.selectedAddressId,
-		};
+		return result.book;
 	}
 }

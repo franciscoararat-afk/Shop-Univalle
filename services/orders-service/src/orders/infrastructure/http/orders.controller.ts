@@ -3,7 +3,9 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
+  NotFoundException,
   Param,
   Patch,
   Post,
@@ -11,13 +13,19 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import {
+  OrderForbiddenError,
+  OrderNotFoundError,
+} from '../../application/errors/order.errors.js';
 import { AddCartItemUseCase } from '../../application/use-cases/add-cart-item.use-case.js';
 import { ApplyPromoCodeUseCase } from '../../application/use-cases/apply-promo-code.use-case.js';
 import { CheckoutOrderUseCase } from '../../application/use-cases/checkout-order.use-case.js';
 import { ClearCartUseCase } from '../../application/use-cases/clear-cart.use-case.js';
 import { GetCartUseCase } from '../../application/use-cases/get-cart.use-case.js';
+import { GetOrderUseCase } from '../../application/use-cases/get-order.use-case.js';
 import { ListOrdersUseCase } from '../../application/use-cases/list-orders.use-case.js';
 import { RemoveCartItemUseCase } from '../../application/use-cases/remove-cart-item.use-case.js';
+import { UpdateOrderStatusUseCase } from '../../application/use-cases/update-order-status.use-case.js';
 import {
   UpdateCartItemUseCase,
   type UpdateCartItemInput,
@@ -26,7 +34,10 @@ import {
   InvalidCartError,
   type CartItemData,
 } from '../../domain/entities/cart-item.entity.js';
-import type { CheckoutMode } from '../../domain/entities/order.entity.js';
+import type {
+  CheckoutMode,
+  OrderStatus,
+} from '../../domain/entities/order.entity.js';
 import {
   OrdersAuthGuard,
   type AuthenticatedOrdersRequest,
@@ -44,6 +55,8 @@ export class OrdersController {
     private readonly applyPromoCodeUseCase: ApplyPromoCodeUseCase,
     private readonly checkoutOrderUseCase: CheckoutOrderUseCase,
     private readonly listOrdersUseCase: ListOrdersUseCase,
+    private readonly getOrderUseCase: GetOrderUseCase,
+    private readonly updateOrderStatusUseCase: UpdateOrderStatusUseCase,
   ) {}
 
   @Get('cart')
@@ -227,9 +240,50 @@ export class OrdersController {
     }
   }
 
+  @Get('orders/:id')
+  async getOrder(
+    @Param('id') id: string,
+    @Req() request: AuthenticatedOrdersRequest,
+  ) {
+    try {
+      return await this.getOrderUseCase.execute(
+        id,
+        request.user.sub,
+        request.user.role,
+      );
+    } catch (error) {
+      this.handleDomainError(error);
+    }
+  }
+
+  @Patch('orders/:id/status')
+  async updateOrderStatus(
+    @Param('id') id: string,
+    @Body() body: { status?: unknown },
+    @Req() request: AuthenticatedOrdersRequest,
+  ) {
+    try {
+      const nextStatus = body?.status as OrderStatus;
+      return await this.updateOrderStatusUseCase.execute(
+        id,
+        nextStatus,
+        request.user.sub,
+        request.user.role,
+      );
+    } catch (error) {
+      this.handleDomainError(error);
+    }
+  }
+
   private handleDomainError(error: unknown): never {
     if (error instanceof InvalidCartError) {
       throw new BadRequestException(error.message);
+    }
+    if (error instanceof OrderNotFoundError) {
+      throw new NotFoundException(error.message);
+    }
+    if (error instanceof OrderForbiddenError) {
+      throw new ForbiddenException(error.message);
     }
     throw error;
   }

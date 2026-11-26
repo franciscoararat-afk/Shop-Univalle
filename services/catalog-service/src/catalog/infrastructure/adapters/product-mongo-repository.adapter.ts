@@ -264,6 +264,52 @@ export class ProductMongoRepositoryAdapter implements ProductRepository {
     return record ? this.toEntity(record) : null;
   }
 
+  async adjustStock(id: string, delta: number): Promise<ProductEntity | null> {
+    if (!Number.isSafeInteger(delta) || delta === 0) {
+      return null;
+    }
+
+    if (!this.isMongoConnected()) {
+      const product = this.memoryProducts.get(id);
+      if (!product) return null;
+      if (delta < 0 && (!product.active || product.stock < Math.abs(delta))) {
+        return null;
+      }
+      const nextStock = product.stock + delta;
+      if (nextStock < 0) return null;
+      const updated = new ProductEntity(
+        product.id,
+        product.name,
+        product.description,
+        product.imageUrl,
+        product.category,
+        product.price,
+        nextStock,
+        product.categoryId,
+        product.profileId,
+        product.active,
+      );
+      this.memoryProducts.set(id, updated);
+      return updated;
+    }
+
+    if (!Types.ObjectId.isValid(id)) return null;
+
+    const filter =
+      delta < 0
+        ? { _id: id, active: true, stock: { $gte: Math.abs(delta) } }
+        : { _id: id };
+
+    const record = await this.productModel
+      .findOneAndUpdate(
+        filter,
+        { $inc: { stock: delta } },
+        { new: true, runValidators: true },
+      )
+      .exec();
+    return record ? this.toEntity(record) : null;
+  }
+
   private toEntity(
     record: HydratedDocument<ProductMongoDocument>,
   ): ProductEntity {

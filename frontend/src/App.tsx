@@ -3,6 +3,7 @@ import CartPage from './pages/carrito/CartPage'
 import AdminCatalogPanel from './pages/catalogo/AdminCatalogPanel'
 import CatalogPage from './pages/catalogo/CatalogPage'
 import ModerationPage from './pages/catalogo/ModerationPage'
+import MyProductsPage from './pages/catalogo/MyProductsPage'
 import ProfilePage from './pages/perfil/ProfilePage'
 import LoginPage from './pages/login/LoginPage'
 import {
@@ -33,6 +34,7 @@ type ViewMode =
   | 'cart'
   | 'profile'
   | 'history'
+  | 'my-products'
   | 'moderation'
   | 'manage'
 
@@ -98,6 +100,7 @@ function readLocation(): { view: ViewMode; profileId: string | null } {
   if (path === '/cart') return { view: 'cart', profileId: null }
   if (path === '/profile') return { view: 'profile', profileId: null }
   if (path === '/history') return { view: 'history', profileId: null }
+  if (path === '/my-products') return { view: 'my-products', profileId: null }
   if (path === '/moderation') return { view: 'moderation', profileId: null }
   if (path === '/manage') return { view: 'manage', profileId: null }
   const shop = path.match(/^\/shop\/([^/]+)$/)
@@ -189,13 +192,15 @@ function App() {
             ? '/profile'
             : nextView === 'history'
               ? '/history'
-              : nextView === 'moderation'
-                ? '/moderation'
-                : nextView === 'manage'
-                  ? '/manage'
-                  : nextView === 'shop' && profileId
-                    ? `/shop/${encodeURIComponent(profileId)}`
-                    : '/'
+              : nextView === 'my-products'
+                ? '/my-products'
+                : nextView === 'moderation'
+                  ? '/moderation'
+                  : nextView === 'manage'
+                    ? '/manage'
+                    : nextView === 'shop' && profileId
+                      ? `/shop/${encodeURIComponent(profileId)}`
+                      : '/'
       if (window.location.pathname !== nextPath) {
         window.history.pushState({}, '', nextPath)
       }
@@ -283,6 +288,7 @@ function App() {
         accessToken={session?.accessToken ?? ''}
         onBackToCatalog={() => navigateTo('catalog')}
         onOpenProfile={() => navigateTo('profile')}
+        onOpenHistory={() => navigateTo('history')}
         onGoToLogin={() => navigateTo('login')}
         onLogout={handleLogout}
         onUpdateQuantity={async (productId, quantity) => {
@@ -399,8 +405,27 @@ function App() {
         onBack={() => navigateTo('catalog')}
         onOpenProfile={() => navigateTo('profile')}
         onOpenHistory={() => navigateTo('history')}
+        onOpenMyProducts={() => navigateTo('my-products')}
         onOpenCart={() => navigateTo('cart')}
         onOpenManage={() => navigateTo('manage')}
+        onOpenModeration={() => navigateTo('moderation')}
+        onLogout={handleLogout}
+      />
+    )
+  }
+
+  if (view === 'my-products') {
+    return (
+      <MyProductsPage
+        accessToken={session.accessToken}
+        userName={session.name}
+        role={session.role}
+        bagCount={cart.summary.totalItems}
+        onBack={() => navigateTo('catalog')}
+        onOpenProfile={() => navigateTo('profile')}
+        onOpenHistory={() => navigateTo('history')}
+        onOpenCreateProduct={() => navigateTo('manage')}
+        onOpenCart={() => navigateTo('cart')}
         onOpenModeration={() => navigateTo('moderation')}
         onLogout={handleLogout}
       />
@@ -417,6 +442,7 @@ function App() {
         onBack={() => navigateTo('catalog')}
         onOpenProfile={() => navigateTo('profile')}
         onOpenHistory={() => navigateTo('history')}
+        onOpenMyProducts={() => navigateTo('my-products')}
         onOpenCart={() => navigateTo('cart')}
         onOpenModeration={() => navigateTo('moderation')}
         onLogout={handleLogout}
@@ -436,6 +462,7 @@ function App() {
         onBack={() => navigateTo('catalog')}
         onOpenProfile={() => navigateTo('profile')}
         onOpenHistory={() => navigateTo('history')}
+        onOpenMyProducts={() => navigateTo('my-products')}
         onOpenManage={() => navigateTo('manage')}
         onOpenCart={() => navigateTo('cart')}
         onLogout={handleLogout}

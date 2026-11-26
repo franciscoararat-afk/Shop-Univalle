@@ -66,6 +66,22 @@ describe('CartEntity', () => {
     expect(summary.totalFinal).toBe(90000 + 8000 + 17100);
   });
 
+  it('applies UV2026 promo code with 15% discount', () => {
+    const cart = CartEntity.createEmpty('estudiante-1')
+      .addItem({
+        productId: 'prod-1',
+        name: 'Buzo Univalle',
+        category: 'ROPA',
+        price: 100000,
+        quantity: 1,
+      })
+      .applyPromoCode('UV2026');
+
+    const summary = cart.getSummary();
+    expect(summary.promoCode).toBe('UV2026');
+    expect(summary.discountAmount).toBe(15000);
+  });
+
   it('rejects invalid promo codes', () => {
     const cart = CartEntity.createEmpty('estudiante-1');
     expect(() => cart.applyPromoCode('INVALIDO99')).toThrow(InvalidCartError);

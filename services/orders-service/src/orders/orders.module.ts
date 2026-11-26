@@ -5,9 +5,11 @@ import { ApplyPromoCodeUseCase } from './application/use-cases/apply-promo-code.
 import { CheckoutOrderUseCase } from './application/use-cases/checkout-order.use-case.js';
 import { ClearCartUseCase } from './application/use-cases/clear-cart.use-case.js';
 import { GetCartUseCase } from './application/use-cases/get-cart.use-case.js';
+import { GetOrderUseCase } from './application/use-cases/get-order.use-case.js';
 import { ListOrdersUseCase } from './application/use-cases/list-orders.use-case.js';
 import { RemoveCartItemUseCase } from './application/use-cases/remove-cart-item.use-case.js';
 import { UpdateCartItemUseCase } from './application/use-cases/update-cart-item.use-case.js';
+import { UpdateOrderStatusUseCase } from './application/use-cases/update-order-status.use-case.js';
 import {
   CART_REPOSITORY,
   type CartRepository,
@@ -91,6 +93,18 @@ import { OrdersAuthGuard } from './infrastructure/http/orders-auth.guard.js';
       provide: ListOrdersUseCase,
       useFactory: (orderRepository: OrderRepository) =>
         new ListOrdersUseCase(orderRepository),
+      inject: [ORDER_REPOSITORY],
+    },
+    {
+      provide: GetOrderUseCase,
+      useFactory: (orderRepository: OrderRepository) =>
+        new GetOrderUseCase(orderRepository),
+      inject: [ORDER_REPOSITORY],
+    },
+    {
+      provide: UpdateOrderStatusUseCase,
+      useFactory: (orderRepository: OrderRepository) =>
+        new UpdateOrderStatusUseCase(orderRepository),
       inject: [ORDER_REPOSITORY],
     },
   ],

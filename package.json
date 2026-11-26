@@ -4,6 +4,7 @@
   "private": true,
   "description": "Orquestador principal de microservicios y frontend para Univalle Shop",
   "scripts": {
+    "install:all": "npm install --prefix api-gateway && npm install --prefix services/catalog-service && npm install --prefix services/user-service && npm install --prefix services/orders-service && npm install --prefix frontend",
     "dev": "node scripts/dev-all.mjs",
     "dev:clean": "node scripts/free-ports.mjs && node scripts/dev-all.mjs",
     "free-ports": "node scripts/free-ports.mjs",

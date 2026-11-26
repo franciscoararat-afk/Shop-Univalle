@@ -78,10 +78,30 @@ export class OrdersController {
         Number.isFinite(customShipping) && customShipping >= 0
           ? Math.round(customShipping)
           : profile.shippingCost;
+
+      // Validate cumulative quantity in cart against live product stock
+      const userId =
+        typeof input.userId === 'string' && input.userId.trim()
+          ? input.userId.trim()
+          : 'default-user';
+      const existingQty = await this.getExistingCartQuantity(
+        userId,
+        profile.id,
+        item.productId,
+        effectiveShipping,
+        authorization,
+      );
+      if (existingQty + item.quantity > item.availableStock) {
+        throw new BadRequestException(
+          `Solo hay ${item.availableStock} unidad(es) disponible(s) de "${item.name}" en inventario (ya tienes ${existingQty} en tu carrito).`,
+        );
+      }
+
+      const { availableStock: _stock, ...cleanItem } = item;
       const response = await firstValueFrom(
         this.http.post(`${this.ordersServiceUrl}/cart/items`, {
           ...input,
-          item,
+          item: cleanItem,
           storeProfileId: profile.id,
           shippingCost: effectiveShipping,
         }, {
@@ -109,6 +129,21 @@ export class OrdersController {
         Number.isFinite(customShipping) && customShipping >= 0
           ? Math.round(customShipping)
           : profile.shippingCost;
+
+      // Enforce live catalog stock limit when updating quantity in cart
+      if (input.quantity !== undefined) {
+        const requestedQty = Number(input.quantity);
+        if (!Number.isSafeInteger(requestedQty) || requestedQty < 1) {
+          throw new BadRequestException('La cantidad debe ser un entero mayor o igual a 1');
+        }
+        const liveProduct = await this.fetchCatalogProduct(productId);
+        if (liveProduct && requestedQty > liveProduct.stock) {
+          throw new BadRequestException(
+            `No puedes agregar más unidades: solo hay ${liveProduct.stock} disponible(s) de "${liveProduct.name}" en inventario.`,
+          );
+        }
+      }
+
       const response = await firstValueFrom(
         this.http.patch(
           `${this.ordersServiceUrl}/cart/items/${encodeURIComponent(productId)}`,
@@ -239,17 +274,61 @@ export class OrdersController {
           address.details,
         ].filter((part) => typeof part === 'string' && part).join(' · ');
       }
-      const response = await firstValueFrom(
-        this.http.post(`${this.ordersServiceUrl}/orders/checkout`, {
-          ...input,
-          storeProfileId: profile.id,
-          shippingCost: effectiveShipping,
-          deliveryAddress,
-        }, {
-          headers: authorization ? { authorization } : undefined,
-        }),
+      const userId =
+        typeof input.userId === 'string' && input.userId.trim()
+          ? input.userId.trim()
+          : 'default-user';
+
+      // Saga Step 1: Leer ítems seleccionados del carrito y reservar inventario atómicamente en catalog-service
+      const selectedItems = await this.getSelectedCartItems(
+        userId,
+        profile.id,
+        effectiveShipping,
+        authorization,
       );
-      return response.data;
+      if (selectedItems.length === 0) {
+        throw new BadRequestException(
+          'Debes seleccionar al menos un producto para procesar el pedido',
+        );
+      }
+
+      const reservedItems: Array<{ productId: string; quantity: number }> = [];
+      try {
+        for (const item of selectedItems) {
+          await this.adjustCatalogStock(
+            item.productId,
+            -item.quantity,
+            authorization,
+          );
+          reservedItems.push({
+            productId: item.productId,
+            quantity: item.quantity,
+          });
+        }
+
+        // Saga Step 2: Crear la orden en orders-service (PENDING_PAYMENT)
+        const response = await firstValueFrom(
+          this.http.post(
+            `${this.ordersServiceUrl}/orders/checkout`,
+            {
+              ...input,
+              storeProfileId: profile.id,
+              shippingCost: effectiveShipping,
+              deliveryAddress,
+            },
+            {
+              headers: authorization ? { authorization } : undefined,
+            },
+          ),
+        );
+        return response.data;
+      } catch (sagaError) {
+        // Compensación Saga: si falla algún ítem o el checkout, devolver el stock reservado
+        if (reservedItems.length > 0) {
+          await this.compensateCatalogStock(reservedItems, authorization);
+        }
+        throw sagaError;
+      }
     } catch (error) {
       this.rethrowError(error);
     }
@@ -268,6 +347,73 @@ export class OrdersController {
         }),
       );
       return response.data;
+    } catch (error) {
+      this.rethrowError(error);
+    }
+  }
+
+  @Get('orders/:id')
+  async getOrder(
+    @Param('id') id: string,
+    @Headers('authorization') authorization?: string,
+  ) {
+    try {
+      const response = await firstValueFrom(
+        this.http.get(`${this.ordersServiceUrl}/orders/${encodeURIComponent(id)}`, {
+          headers: authorization ? { authorization } : undefined,
+        }),
+      );
+      return response.data;
+    } catch (error) {
+      this.rethrowError(error);
+    }
+  }
+
+  @Patch('orders/:id/status')
+  async updateOrderStatus(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @Headers('authorization') authorization?: string,
+  ) {
+    try {
+      const response = await firstValueFrom(
+        this.http.patch(
+          `${this.ordersServiceUrl}/orders/${encodeURIComponent(id)}/status`,
+          body,
+          { headers: authorization ? { authorization } : undefined },
+        ),
+      );
+      const payload = this.asRecord(response.data);
+      const order =
+        payload.order && typeof payload.order === 'object'
+          ? this.asRecord(payload.order)
+          : payload;
+      const previousStatus =
+        typeof payload.previousStatus === 'string'
+          ? payload.previousStatus
+          : undefined;
+
+      // Compensación Saga: si la orden pasó a CANCELLED (cancelación o fallo de pago), restaurar inventario
+      if (order.status === 'CANCELLED' && previousStatus !== 'CANCELLED') {
+        const rawItems = Array.isArray(order.items) ? order.items : [];
+        const itemsToRestore = rawItems
+          .map((entry) => this.asRecord(entry))
+          .filter(
+            (entry) =>
+              typeof entry.productId === 'string' &&
+              typeof entry.quantity === 'number' &&
+              entry.quantity > 0,
+          )
+          .map((entry) => ({
+            productId: entry.productId as string,
+            quantity: entry.quantity as number,
+          }));
+        if (itemsToRestore.length > 0) {
+          await this.compensateCatalogStock(itemsToRestore, authorization);
+        }
+      }
+
+      return order;
     } catch (error) {
       this.rethrowError(error);
     }
@@ -381,9 +527,108 @@ export class OrdersController {
         imageUrl: typeof product.imageUrl === 'string' ? product.imageUrl : '',
         price: product.price,
         quantity,
+        availableStock: product.stock,
       };
     } catch (error) {
       this.rethrowError(error);
     }
+  }
+
+  private async fetchCatalogProduct(
+    productId: string,
+  ): Promise<{ name: string; stock: number } | null> {
+    try {
+      const response = await firstValueFrom(
+        this.http.get(
+          `${this.catalogServiceUrl}/products/${encodeURIComponent(productId)}`,
+        ),
+      );
+      const product = this.asRecord(response.data);
+      if (typeof product.stock === 'number' && typeof product.name === 'string') {
+        return { name: product.name, stock: product.stock };
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async getExistingCartQuantity(
+    userId: string,
+    storeProfileId: string,
+    productId: string,
+    shippingCost: number,
+    authorization?: string,
+  ): Promise<number> {
+    try {
+      const response = await firstValueFrom(
+        this.http.get(`${this.ordersServiceUrl}/cart`, {
+          params: { userId, storeProfileId, shippingCost },
+          headers: authorization ? { authorization } : undefined,
+        }),
+      );
+      const cartData = this.asRecord(response.data);
+      const items = Array.isArray(cartData.items) ? cartData.items : [];
+      const found = items
+        .map((entry) => this.asRecord(entry))
+        .find((entry) => entry.productId === productId);
+      return found && typeof found.quantity === 'number' ? found.quantity : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  private async getSelectedCartItems(
+    userId: string,
+    storeProfileId: string,
+    shippingCost: number,
+    authorization?: string,
+  ): Promise<Array<{ productId: string; quantity: number }>> {
+    const response = await firstValueFrom(
+      this.http.get(`${this.ordersServiceUrl}/cart`, {
+        params: { userId, storeProfileId, shippingCost },
+        headers: authorization ? { authorization } : undefined,
+      }),
+    );
+    const cartData = this.asRecord(response.data);
+    const items = Array.isArray(cartData.items) ? cartData.items : [];
+    return items
+      .map((entry) => this.asRecord(entry))
+      .filter(
+        (entry) =>
+          entry.selected !== false &&
+          typeof entry.productId === 'string' &&
+          typeof entry.quantity === 'number' &&
+          entry.quantity > 0,
+      )
+      .map((entry) => ({
+        productId: entry.productId as string,
+        quantity: entry.quantity as number,
+      }));
+  }
+
+  private async adjustCatalogStock(
+    productId: string,
+    delta: number,
+    authorization?: string,
+  ): Promise<void> {
+    await firstValueFrom(
+      this.http.patch(
+        `${this.catalogServiceUrl}/products/${encodeURIComponent(productId)}/stock`,
+        { delta },
+        { headers: authorization ? { authorization } : undefined },
+      ),
+    );
+  }
+
+  private async compensateCatalogStock(
+    items: Array<{ productId: string; quantity: number }>,
+    authorization?: string,
+  ): Promise<void> {
+    await Promise.allSettled(
+      items.map((item) =>
+        this.adjustCatalogStock(item.productId, item.quantity, authorization),
+      ),
+    );
   }
 }
