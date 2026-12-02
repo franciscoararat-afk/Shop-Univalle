@@ -8,6 +8,7 @@ const composeMongoHosts = new Set([
   'catalog-mongo',
   'user-mongo',
   'orders-mongo',
+  'recommendations-mongo',
 ]);
 
 function getLocalMongoUri(configuredUri, fallbackUri) {
@@ -118,6 +119,22 @@ const services = [
     },
   },
   {
+    name: 'RECOMMEND',
+    color: '\x1b[96m',
+    cwd: resolve(rootDir, 'services/recommendation-service'),
+    command: 'npm',
+    args: ['run', 'start:dev'],
+    env: {
+      ...baseEnv,
+      PORT: '3005',
+      MONGODB_URI: getLocalMongoUri(
+        baseEnv.RECOMMENDATIONS_MONGODB_URI,
+        'mongodb://127.0.0.1:27017/univalle_recommendations',
+      ),
+      CATALOG_SERVICE_URL: 'http://localhost:3002',
+    },
+  },
+  {
     name: 'GATEWAY',
     color: '\x1b[33m', // Yellow
     cwd: resolve(rootDir, 'api-gateway'),
@@ -129,6 +146,7 @@ const services = [
       CATALOG_SERVICE_URL: 'http://localhost:3002',
       USER_SERVICE_URL: 'http://localhost:3003',
       ORDERS_SERVICE_URL: 'http://localhost:3004',
+      RECOMMENDATIONS_SERVICE_URL: 'http://localhost:3005',
     },
   },
   {
@@ -157,6 +175,7 @@ console.log(' • API Gateway           : http://localhost:3000');
 console.log(' • Catalog Service       : http://localhost:3002');
 console.log(' • User Service          : http://localhost:3003');
 console.log(' • Orders Service        : http://localhost:3004');
+console.log(' • Recommendation Service: http://localhost:3005');
 console.log('========================================================\n');
 
 const mongoServices = services.filter((service) => service.env.MONGODB_URI);

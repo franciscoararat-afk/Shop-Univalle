@@ -27,10 +27,10 @@ Shop-Univalle/
 ├── services/
 │   ├── catalog-service/     # Productos, API REST y MongoDB
 │   ├── user-service/        # Registro y persistencia de usuarios
-│   ├── orders-service/      # Pendiente
+│   ├── orders-service/      # Carritos y pedidos
 │   ├── payments-service/    # Pendiente
 │   ├── search-service/      # Pendiente
-│   └── recommendation-service/ # Pendiente
+│   └── recommendation-service/ # Preferencias y recomendaciones
 │
 ├── compose.yaml             # Orquestación de contenedores
 │
@@ -48,7 +48,8 @@ Shop-Univalle/
 | Catalog Service | Tiendas, productos y categorías aislados por perfil; moderación por administrativos. | NestJS, MongoDB |
 | User Service | Autenticación, perfiles de tienda y direcciones de entrega. | NestJS, MongoDB |
 | Orders Service | Carritos y pedidos independientes por comprador y tienda. | NestJS, MongoDB |
-| Payments, Search, Recommendations | Componentes planificados, todavía sin implementación. | Pendiente |
+| Recommendation Service | Recomendaciones por categorías elegidas con consentimiento. | NestJS, MongoDB |
+| Payments, Search | Componentes planificados, todavía sin implementación. | Pendiente |
 | Compose | Frontend, gateway, servicios activos y una BD por servicio. | Docker Compose |
 
 ## 🛠️ Tecnologías utilizadas
@@ -75,10 +76,10 @@ Shop-Univalle/
 
 Antes de ejecutar el proyecto, asegúrate de tener instaladas las siguientes herramientas:
 
-- [Node.js](https://nodejs.org/)
+- [Node.js](https://nodejs.org/) 24.15 o superior (o 22.22.3 o superior).
 - [npm](https://www.npmjs.com/)
 - [Git](https://git-scm.com/)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (para ejecución con contenedores).
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (para MongoDB local en contenedor o para ejecutar todo con Compose).
 - Visual Studio Code (recomendado).
 
 ## 🚀 Instalación y configuración
@@ -97,71 +98,112 @@ cd Shop-Univalle
 
 ### 2. Instalar dependencias
 
-**Frontend**
+Desde la raíz del repositorio, instala las dependencias de cada componente activo:
 
 ```bash
-cd frontend
-npm install
+npm ci --prefix frontend
+npm ci --prefix api-gateway
+npm ci --prefix services/catalog-service
+npm ci --prefix services/user-service
+npm ci --prefix services/orders-service
+npm ci --prefix services/recommendation-service
 ```
 
-**API Gateway**
+Si `npm ci` informa que el `package.json` y `package-lock.json` no coinciden, no borres el lockfile ni uses `npm audit fix` como solución automática. Comparte el error para actualizar y verificar el lockfile del componente afectado.
+
+### 3. Configurar el entorno local
+
+Crea `.env` a partir de `.env.example` en la raíz del repositorio. En PowerShell:
 
 ```bash
-cd ../api-gateway
-npm install
+Copy-Item .env.example .env
 ```
 
-**Catalog Service**
+En macOS o Linux:
 
 ```bash
-cd ../services/catalog-service
-npm ci
+cp .env.example .env
 ```
 
-**User Service**
+Reemplaza `JWT_SECRET` en `.env` por una clave aleatoria de desarrollo y no compartas ni subas ese archivo. Los servicios locales usan por defecto los puertos 27017 (MongoDB), 3000 (gateway), 3002–3005 (servicios) y 5173 (frontend). Si alguno está ocupado, libéralo o ajusta la configuración correspondiente.
+
+### 4. Iniciar MongoDB para desarrollo local
+
+`npm run dev` inicia los servicios de la aplicación, pero **no instala ni inicia MongoDB**. MongoDB debe estar ejecutándose en `localhost:27017` antes de iniciar la aplicación. Puedes usar una instalación local de MongoDB o crear un contenedor persistente con Docker:
+
+```powershell
+docker run -d --name shop-univalle-mongo -p 27017:27017 -v shop-univalle-mongo-data:/data/db mongo:8
+```
+
+Si el contenedor ya existe, en los siguientes usos basta con iniciarlo:
 
 ```bash
-cd ../services/user-service
-npm ci
+docker start shop-univalle-mongo
 ```
+
+Para detenerlo al terminar:
+
+```bash
+docker stop shop-univalle-mongo
+```
+
+El volumen `shop-univalle-mongo-data` conserva los datos entre reinicios. No lo elimines si quieres conservar la información local.
 
 ## ▶️ Ejecución del proyecto
 
-Cada componente puede ejecutarse individualmente desde su directorio.
+### Iniciar todos los componentes
+
+Con MongoDB encendido, desde la raíz del repositorio:
+
+```bash
+npm run dev
+```
+
+El script comprueba la conexión a MongoDB y luego inicia frontend, gateway, catálogo, usuarios, pedidos y recomendaciones en una terminal. Abre `http://localhost:5173`. Detén los procesos con `Ctrl+C`.
+
+El script adapta los hostnames internos de Docker Compose a `localhost` para el modo local. Las bases utilizadas por los servicios son `univalle-catalog`, `univalle_users`, `univalle_orders` y `univalle_recommendations`, según las URI de `.env.example`.
+
+**Datos y carga inicial:** el arranque no ejecuta seeds ni crea productos de demostración. MongoDB crea bases y colecciones cuando los servicios guardan datos; por ello, una base puede no aparecer en Compass hasta que haya una escritura. Para ver recomendaciones, primero debe haber productos activos con stock en el catálogo, y cada usuario debe guardar sus propias categorías aceptando el consentimiento desde la interfaz. No se crean preferencias ni consentimientos automáticamente.
+
+El User Service incluye un seed de correos de prueba autorizados, separado del arranque normal. Si el equipo necesita esas cuentas para pruebas locales, ejecútalo explícitamente desde la raíz después de iniciar MongoDB:
+
+```bash
+npm run seed:authorized-emails --prefix services/user-service
+```
+
+Este comando solo prepara correos permitidos para pruebas; no crea usuarios registrados ni verifica que una persona pertenezca actualmente a la Universidad.
+
+### Iniciar componentes por separado
+
+También puedes iniciar cada componente desde una terminal independiente. Antes, asegúrate de que MongoDB esté activo y que las variables de entorno estén configuradas.
 
 **Frontend**
 
 ```bash
-cd frontend
-npm run dev
+npm run dev --prefix frontend
 ```
 
 **API Gateway**
 
 ```bash
-cd api-gateway
-npm run start:dev
+npm run start:dev --prefix api-gateway
 ```
 
 **User Service**
 
 ```bash
-cd services/user-service
-npm run start:dev
+npm run start:dev --prefix services/user-service
 ```
 
 **Catalog Service**
 
 ```bash
-cd services/catalog-service
-npm run start:dev
+npm run start:dev --prefix services/catalog-service
 ```
 
-**Lo mismo para los demas servicios en sus carpetas**
+Pedidos y recomendaciones también pueden iniciarse con `npm run start:dev --prefix services/orders-service` y `npm run start:dev --prefix services/recommendation-service`.
 
-Ejecuta cada componente en una terminal independiente. Consulta los archivos `package.json` y la documentación interna de cada servicio para verificar sus scripts, puertos y variables de entorno.
-
-En modo Vite, el frontend reenvía `/api` a `http://localhost:3000`; inicia el gateway y configura las URL/puertos de catálogo y usuarios para el entorno local.
+En modo Vite, el frontend reenvía `/api` al gateway en `http://localhost:3000`; el gateway encamina las solicitudes a los servicios locales.
 
 Cada cuenta tiene una tienda en `perfiles` y una lista de direcciones de entrega en `usuarios`. Productos y categorías se vinculan a la tienda del creador. Los administrativos pueden moderar tiendas y productos; no existe un rol `ADMINISTRADOR`. Cada carrito se guarda por comprador y tienda, y el pago usa la dirección seleccionada en el perfil del comprador.
 
@@ -169,11 +211,13 @@ Desde la página de la propia tienda, los usuarios pueden editar y eliminar sus 
 
 La gestión del catálogo desde el perfil siempre se limita a productos y categorías de la cuenta autenticada. La pantalla administrativa, en cambio, lista productos y categorías de todas las tiendas con el apodo de la tienda creadora, y permite desactivarlos o reactivarlos.
 
-Para iniciar todos los componentes con `npm run dev`, MongoDB debe estar disponible en `localhost:27017`. El script adapta a `localhost` los nombres de host de MongoDB definidos para Docker Compose y avisa si la base local no está escuchando. Puedes iniciar MongoDB con `docker run --rm --name univalle-users-mongo -p 27017:27017 mongo:8`.
+Las recomendaciones requieren consentimiento explícito y pueden desactivarse y borrarse desde el catálogo. Las preferencias se guardan en la base propia del servicio; los productos se consultan mediante la API de catálogo. Los contratos y variables están en [services/recommendation-service/README.md](services/recommendation-service/README.md).
 
 ## 🐳 Ejecución con Docker
 
 El proyecto dispone de un archivo `compose.yaml` para organizar la ejecución de los componentes mediante Docker Compose.
+
+La ejecución con Compose usa contenedores MongoDB separados para catálogo, usuarios, pedidos y recomendaciones; no requiere iniciar el contenedor local de `localhost:27017`. Antes de ejecutarla, crea `.env` como se indica arriba y reemplaza el `JWT_SECRET` de ejemplo.
 
 Desde la raíz del proyecto:
 
@@ -250,6 +294,9 @@ Cada componente puede contar con su propia documentación técnica:
 - [API Gateway](./api-gateway/README.md)
 - [Frontend](./frontend/README.md)
 - [Catalog Service](./services/catalog-service/README.md)
+- [User Service](./services/user-service/README.md)
+- [Orders Service](./services/orders-service/README.md)
+- [Recommendation Service](./services/recommendation-service/README.md)
 
 ## 🤝 Contribución
 

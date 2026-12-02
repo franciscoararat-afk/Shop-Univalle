@@ -4,6 +4,7 @@ import UnivalleFooter from '../../components/footer/UnivalleFooter'
 import type { Product } from '../../types/product'
 import { parseProductMetadata } from '../../utils/productAttributes'
 import type { CatalogCategory } from './AdminCatalogPanel'
+import RecommendationsPanel from './RecommendationsPanel'
 import './CatalogPage.css'
 
 const copFormatter = new Intl.NumberFormat('es-CO', {
@@ -40,6 +41,7 @@ const PRICE_RANGES: { id: PriceFilter; label: string }[] = [
 const ITEMS_PER_PAGE = 8
 
 interface CatalogPageProps {
+  accessToken: string
   bagCount: number
   onOpenCart: () => void
   onAddProduct: (product: Product, quantity?: number) => Promise<void>
@@ -79,6 +81,7 @@ function normalizeText(value: string): string {
 }
 
 function CatalogPage({
+  accessToken,
   bagCount,
   onOpenCart,
   onAddProduct,
@@ -195,6 +198,18 @@ function CatalogPage({
     )
 
   const sidebarCategories = [...BASE_CATEGORIES, ...dynamicCategoryNames]
+  const recommendationCategories = [
+    ...new Set([
+      ...categories
+        .filter((category) => category.active !== false)
+        .map((category) => category.name.trim())
+        .filter(Boolean),
+      ...products
+        .filter((product) => product.active !== false && product.stock > 0)
+        .map((product) => product.category.trim())
+        .filter(Boolean),
+    ]),
+  ]
 
   const getSellerName = (product: Product): string => {
     const store = profiles.find((p) => p.id === product.profileId)
@@ -444,6 +459,13 @@ function CatalogPage({
 
       {/* Main Content */}
       <main className="uv-catalog-main">
+        {!selectedStoreId && (
+          <RecommendationsPanel
+            accessToken={accessToken}
+            categories={recommendationCategories}
+            onOpenStore={onOpenStore}
+          />
+        )}
         {/* Compact & Modern Catalog View Switcher Bar */}
         <div className="uv-catalog-switcher-bar">
           <div className="uv-catalog-switcher-left">

@@ -1,0 +1,36 @@
+.recommendations {
+  margin: 1.5rem 0;
+  padding: 1.25rem;
+  border: 1px solid #e4dcdc;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.recommendations fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  border: 0;
+  padding: .5rem 0;
+}
+
+.recommendations label {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+.recommendations__actions, .recommendations__results article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+  margin-top: .75rem;
+}
+
+.recommendations__results img {
+  width: 4rem;
+  height: 4rem;
+  object-fit: cover;
+  border-radius: 6px;
+}

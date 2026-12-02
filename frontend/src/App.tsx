@@ -445,6 +445,7 @@ function App() {
 
   return (
     <CatalogPage
+      accessToken={session.accessToken}
       bagCount={cart.summary.totalItems}
       onOpenCart={() => navigateTo('cart')}
       onAddProduct={handleAddProduct}

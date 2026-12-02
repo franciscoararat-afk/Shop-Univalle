@@ -17,6 +17,7 @@ services:
       CATALOG_SERVICE_URL: ${CATALOG_SERVICE_URL:-http://catalog-service:3000}
       USER_SERVICE_URL: ${USER_SERVICE_URL:-http://user-service:3000}
       ORDERS_SERVICE_URL: ${ORDERS_SERVICE_URL:-http://orders-service:3000}
+      RECOMMENDATIONS_SERVICE_URL: ${RECOMMENDATIONS_SERVICE_URL:-http://recommendation-service:3000}
     ports:
       - "${GATEWAY_PORT:-3000}:3000"
     volumes:
@@ -25,6 +26,7 @@ services:
       - catalog-service
       - user-service
       - orders-service
+      - recommendation-service
 
   catalog-service:
     build:
@@ -92,8 +94,34 @@ services:
       timeout: 5s
       retries: 10
 
+  recommendation-service:
+    build:
+      context: ./services/recommendation-service
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en el archivo .env}
+      MONGODB_URI: ${RECOMMENDATIONS_MONGODB_URI:-mongodb://recommendations-mongo:27017/univalle_recommendations}
+      CATALOG_SERVICE_URL: ${CATALOG_SERVICE_URL:-http://catalog-service:3000}
+    depends_on:
+      recommendations-mongo:
+        condition: service_healthy
+      catalog-service:
+        condition: service_started
+
+  recommendations-mongo:
+    image: mongo:8
+    volumes:
+      - recommendations-mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "localhost:27017/test", "--eval", "db.runCommand({ ping: 1 }).ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
 volumes:
   gateway-uploads:
   catalog-mongo-data:
   user-mongo-data:
   orders-mongo-data:
+  recommendations-mongo-data:
