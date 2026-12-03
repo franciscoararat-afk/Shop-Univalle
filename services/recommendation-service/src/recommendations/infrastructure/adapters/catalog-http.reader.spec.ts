@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import { BadGatewayException } from '@nestjs/common';
-import { HttpCatalogReader } from './catalog.http.js';
+import { HttpCatalogReader } from './catalog-http.reader.js';
 
 describe('HttpCatalogReader', () => {
   const previousUrl = process.env.CATALOG_SERVICE_URL;

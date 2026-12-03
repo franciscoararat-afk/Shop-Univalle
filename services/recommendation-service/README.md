@@ -322,13 +322,17 @@ MongoDB y los demás servicios activos.
 | Archivo | Función |
 |---|---|
 | [`src/main.ts`](src/main.ts) | Inicia la aplicación NestJS y escucha en el puerto configurado. |
-| [`src/app.module.ts`](src/app.module.ts) | Configura MongoDB y conecta los controladores, servicios y adaptadores. |
-| [`domain/recommendations.ts`](src/recommendations/domain/recommendations.ts) | Define los datos, interfaces de acceso y reglas de validación de categorías. |
-| [`application/recommendations.service.ts`](src/recommendations/application/recommendations.service.ts) | Coordina preferencias, consulta de productos y filtrado. |
-| [`infrastructure/auth.guard.ts`](src/recommendations/infrastructure/auth.guard.ts) | Comprueba el JWT y obtiene el identificador del usuario. |
-| [`infrastructure/recommendations.controller.ts`](src/recommendations/infrastructure/recommendations.controller.ts) | Expone las rutas HTTP y valida el consentimiento. |
-| [`infrastructure/preferences.mongo.ts`](src/recommendations/infrastructure/preferences.mongo.ts) | Define el esquema y guarda, consulta o borra preferencias en MongoDB. |
-| [`infrastructure/catalog.http.ts`](src/recommendations/infrastructure/catalog.http.ts) | Consulta y valida la respuesta HTTP del catálogo. |
+| [`src/app.module.ts`](src/app.module.ts) | Configura MongoDB e importa el módulo de recomendaciones. |
+| [`recommendations.module.ts`](src/recommendations/recommendations.module.ts) | Registra controlador, adaptadores y casos de uso con `useFactory`. |
+| [`domain/entities/preferences.entity.ts`](src/recommendations/domain/entities/preferences.entity.ts) | Define las preferencias y las reglas de validación de categorías. |
+| [`domain/entities/catalog-product.ts`](src/recommendations/domain/entities/catalog-product.ts) | Define el producto del catálogo que usa el servicio. |
+| [`domain/ports/`](src/recommendations/domain/ports) | Puertos `PreferencesRepository` y `CatalogReader`. |
+| [`application/use-cases/`](src/recommendations/application/use-cases) | Un caso de uso por acción: obtener, guardar y borrar preferencias, y obtener recomendaciones. |
+| [`infrastructure/http/auth.guard.ts`](src/recommendations/infrastructure/http/auth.guard.ts) | Comprueba el JWT y obtiene el identificador del usuario. |
+| [`infrastructure/http/recommendations.controller.ts`](src/recommendations/infrastructure/http/recommendations.controller.ts) | Expone las rutas HTTP y valida el consentimiento. |
+| [`infrastructure/persistence/preferences-mongo.schema.ts`](src/recommendations/infrastructure/persistence/preferences-mongo.schema.ts) | Define el esquema de MongoDB. |
+| [`infrastructure/adapters/preferences-mongo.repository.ts`](src/recommendations/infrastructure/adapters/preferences-mongo.repository.ts) | Guarda, consulta o borra preferencias en MongoDB. |
+| [`infrastructure/adapters/catalog-http.reader.ts`](src/recommendations/infrastructure/adapters/catalog-http.reader.ts) | Consulta y valida la respuesta HTTP del catálogo. |
 | [Controlador del gateway](../../api-gateway/src/gateway/recommendations/recommendations.controller.ts) | Reenvía las solicitudes y el token al servicio. |
 | [API del frontend](../../frontend/src/api/recommendationsApi.ts) | Centraliza las solicitudes del navegador al gateway. |
 | [Panel del frontend](../../frontend/src/pages/catalogo/RecommendationsPanel.tsx) | Permite activar, cambiar y borrar preferencias y muestra los resultados. |

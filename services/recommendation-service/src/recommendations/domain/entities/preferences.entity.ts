@@ -4,31 +4,6 @@ export interface Preferences {
   consentedAt: Date;
 }
 
-export interface CatalogProduct {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  stock: number;
-  description?: string;
-  imageUrl?: string;
-  profileId?: string | null;
-  active?: boolean;
-}
-
-export interface PreferencesRepository {
-  find(userId: string): Promise<Preferences | null>;
-  save(preferences: Preferences): Promise<void>;
-  delete(userId: string): Promise<void>;
-}
-
-export interface CatalogReader {
-  products(): Promise<CatalogProduct[]>;
-}
-
-export const PREFERENCES_REPOSITORY = Symbol('PREFERENCES_REPOSITORY');
-export const CATALOG_READER = Symbol('CATALOG_READER');
-
 export class InvalidCategoriesError extends Error {}
 
 export function normalizeCategoryName(value: string): string {
