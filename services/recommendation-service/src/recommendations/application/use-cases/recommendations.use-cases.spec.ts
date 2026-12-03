@@ -1,6 +1,11 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { RecommendationsService } from './recommendations.service.js';
-import { InvalidCategoriesError, type CatalogReader, type Preferences, type PreferencesRepository } from '../domain/recommendations.js';
+import { DeletePreferencesUseCase } from './delete-preferences.use-case.js';
+import { GetPreferencesUseCase } from './get-preferences.use-case.js';
+import { GetRecommendationsUseCase } from './get-recommendations.use-case.js';
+import { SavePreferencesUseCase } from './save-preferences.use-case.js';
+import { InvalidCategoriesError, type Preferences } from '../../domain/entities/preferences.entity.js';
+import type { CatalogReader } from '../../domain/ports/catalog.reader.js';
+import type { PreferencesRepository } from '../../domain/ports/preferences.repository.js';
 
 function setup(initial: Preferences | null = null) {
   let stored = initial;
@@ -18,10 +23,20 @@ function setup(initial: Preferences | null = null) {
       { id: '5', name: 'Cuaderno', category: 'Papeleria', price: 15, stock: 3 },
     ]),
   };
-  return { service: new RecommendationsService(preferences, catalog), preferences, catalog };
+  const getRecommendations = new GetRecommendationsUseCase(preferences, catalog);
+  const getPreferences = new GetPreferencesUseCase(preferences);
+  const savePreferences = new SavePreferencesUseCase(preferences);
+  const deletePreferences = new DeletePreferencesUseCase(preferences);
+  const service = {
+    getRecommendations: (userId: string) => getRecommendations.execute(userId),
+    getPreferences: (userId: string) => getPreferences.execute(userId),
+    savePreferences: (userId: string, categories: unknown) => savePreferences.execute(userId, categories),
+    deletePreferences: (userId: string) => deletePreferences.execute(userId),
+  };
+  return { service, preferences, catalog };
 }
 
-describe('RecommendationsService', () => {
+describe('Casos de uso de recomendaciones', () => {
   it('does not contact catalog without consent', async () => {
     const { service, catalog } = setup();
     await expect(service.getRecommendations('u')).resolves.toEqual({ personalized: false, items: [] });

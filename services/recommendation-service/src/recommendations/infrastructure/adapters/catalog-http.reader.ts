@@ -1,5 +1,6 @@
 import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
-import type { CatalogProduct, CatalogReader } from '../domain/recommendations.js';
+import type { CatalogProduct } from '../../domain/entities/catalog-product.js';
+import type { CatalogReader } from '../../domain/ports/catalog.reader.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

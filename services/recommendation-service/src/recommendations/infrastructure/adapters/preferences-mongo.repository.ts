@@ -1,13 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Schema, type Model } from 'mongoose';
-import type { Preferences, PreferencesRepository } from '../domain/recommendations.js';
-
-export const PreferencesSchema = new Schema<Preferences>({
-  userId: { type: String, required: true, unique: true },
-  categories: { type: [String], required: true },
-  consentedAt: { type: Date, required: true },
-}, { collection: 'recommendation_preferences', versionKey: false });
+import type { Model } from 'mongoose';
+import type { Preferences } from '../../domain/entities/preferences.entity.js';
+import type { PreferencesRepository } from '../../domain/ports/preferences.repository.js';
 
 @Injectable()
 export class MongoPreferencesRepository implements PreferencesRepository {
