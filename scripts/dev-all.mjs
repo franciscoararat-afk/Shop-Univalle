@@ -135,6 +135,18 @@ const services = [
     },
   },
   {
+    name: 'SEARCH  ',
+    color: '\x1b[95m',
+    cwd: resolve(rootDir, 'services/search-service'),
+    command: 'npm',
+    args: ['run', 'start:dev'],
+    env: {
+      ...baseEnv,
+      PORT: '3006',
+      CATALOG_SERVICE_URL: 'http://localhost:3002',
+    },
+  },
+  {
     name: 'GATEWAY',
     color: '\x1b[33m', // Yellow
     cwd: resolve(rootDir, 'api-gateway'),
@@ -147,6 +159,7 @@ const services = [
       USER_SERVICE_URL: 'http://localhost:3003',
       ORDERS_SERVICE_URL: 'http://localhost:3004',
       RECOMMENDATIONS_SERVICE_URL: 'http://localhost:3005',
+      SEARCH_SERVICE_URL: 'http://localhost:3006',
     },
   },
   {
@@ -176,6 +189,7 @@ console.log(' • Catalog Service       : http://localhost:3002');
 console.log(' • User Service          : http://localhost:3003');
 console.log(' • Orders Service        : http://localhost:3004');
 console.log(' • Recommendation Service: http://localhost:3005');
+console.log(' • Search Service        : http://localhost:3006');
 console.log('========================================================\n');
 
 const mongoServices = services.filter((service) => service.env.MONGODB_URI);

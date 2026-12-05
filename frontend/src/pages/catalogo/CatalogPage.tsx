@@ -1,5 +1,6 @@
 import { startTransition, useDeferredValue, useEffect, useState } from 'react'
 import { listStoreProfiles, type StoreProfile } from '../../api/usersApi'
+import CatalogSearchBar from '../../components/catalog-search/CatalogSearchBar'
 import UnivalleFooter from '../../components/footer/UnivalleFooter'
 import type { Product } from '../../types/product'
 import { parseProductMetadata } from '../../utils/productAttributes'
@@ -553,95 +554,65 @@ function CatalogPage({
 
         {/* Enhanced Search Engine Bar */}
         <div className="uv-search-container">
-          <label className="uv-search-input-wrap">
-            <span className="uv-search-icon" aria-hidden="true">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="11" cy="11" r="8" />
-                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-              </svg>
-            </span>
-            <input
-              type="search"
-              className="uv-search-input"
-              placeholder="Buscar por producto, vendedor, categoría, talla o característica..."
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value)
-                setCurrentPage(1)
-              }}
-              aria-label="Buscar productos, vendedores o categorías"
-            />
-            {search && (
+          <CatalogSearchBar
+            key={userId}
+            value={search}
+            scope={userId}
+            profileId={selectedStoreId}
+            onChange={(value) => {
+              setSearch(value)
+              setCurrentPage(1)
+            }}
+          />
+        </div>
+
+        {/* Quick Search Filter Bar */}
+        <div className="uv-search-quickbar">
+          <span className="uv-search-quick-label">Filtros rápidos:</span>
+          <button
+            type="button"
+            className={`uv-quick-pill ${onlyInStock ? 'active' : ''}`}
+            onClick={() => {
+              setOnlyInStock((prev) => !prev)
+              setCurrentPage(1)
+            }}
+          >
+            ✓ Solo con existencias
+          </button>
+          {selectedStoreId && (
+            <span className="uv-quick-pill active">
+              Vendedor:{' '}
+              {selectedStoreId === userId
+                ? `${userName} (Mi tienda)`
+                : activeStoreFilterProfile?.nickname || 'Tienda seleccionada'}
               <button
                 type="button"
-                className="uv-search-clear-btn"
-                onClick={() => {
-                  setSearch('')
-                  setCurrentPage(1)
-                }}
+                className="uv-quick-pill-remove"
+                onClick={() => onOpenStore('')}
+                title="Quitar filtro de vendedor"
               >
-                Limpiar
+                ✕
               </button>
-            )}
-          </label>
-
-          {/* Quick Search Filter Bar */}
-          <div className="uv-search-quickbar">
-            <span className="uv-search-quick-label">Filtros rápidos:</span>
+            </span>
+          )}
+          {(selectedCategory !== 'Todos' ||
+            priceFilter !== 'all' ||
+            Boolean(search) ||
+            onlyInStock) && (
             <button
               type="button"
-              className={`uv-quick-pill ${onlyInStock ? 'active' : ''}`}
+              className="uv-quick-reset-link"
               onClick={() => {
-                setOnlyInStock((prev) => !prev)
+                setSelectedCategory('Todos')
+                setPriceFilter('all')
+                setSearch('')
+                setOnlyInStock(false)
                 setCurrentPage(1)
               }}
             >
-              ✓ Solo con existencias
+              Restablecer filtros
             </button>
-            {selectedStoreId && (
-              <span className="uv-quick-pill active">
-                Vendedor:{' '}
-                {selectedStoreId === userId
-                  ? `${userName} (Mi tienda)`
-                  : activeStoreFilterProfile?.nickname || 'Tienda seleccionada'}
-                <button
-                  type="button"
-                  className="uv-quick-pill-remove"
-                  onClick={() => onOpenStore('')}
-                  title="Quitar filtro de vendedor"
-                >
-                  ✕
-                </button>
-              </span>
-            )}
-            {(selectedCategory !== 'Todos' ||
-              priceFilter !== 'all' ||
-              Boolean(search) ||
-              onlyInStock) && (
-              <button
-                type="button"
-                className="uv-quick-reset-link"
-                onClick={() => {
-                  setSelectedCategory('Todos')
-                  setPriceFilter('all')
-                  setSearch('')
-                  setOnlyInStock(false)
-                  setCurrentPage(1)
-                }}
-              >
-                Restablecer filtros
-              </button>
-            )}
-          </div>
+          )}
         </div>
 
         {/* Two-Column Catalog Layout */}
