@@ -301,6 +301,11 @@
 .uv-search-container {
   max-width: 100%;
   margin: 0 auto 30px;
+  padding: 10px 0 4px;
+  position: sticky;
+  top: 70px;
+  z-index: 1000;
+  background: var(--uv-bg);
 }
 
 .uv-search-input-wrap {
@@ -2102,6 +2107,10 @@
     justify-content: flex-start;
     overflow-x: auto;
     padding-bottom: 4px;
+  }
+
+  .uv-search-container {
+    top: 110px;
   }
 
   .uv-detail-grid,

@@ -18,6 +18,7 @@ services:
       USER_SERVICE_URL: ${USER_SERVICE_URL:-http://user-service:3000}
       ORDERS_SERVICE_URL: ${ORDERS_SERVICE_URL:-http://orders-service:3000}
       RECOMMENDATIONS_SERVICE_URL: ${RECOMMENDATIONS_SERVICE_URL:-http://recommendation-service:3000}
+      SEARCH_SERVICE_URL: http://search-service:3000
     ports:
       - "${GATEWAY_PORT:-3000}:3000"
     volumes:
@@ -27,6 +28,7 @@ services:
       - user-service
       - orders-service
       - recommendation-service
+      - search-service
 
   catalog-service:
     build:
@@ -108,6 +110,16 @@ services:
         condition: service_healthy
       catalog-service:
         condition: service_started
+
+  search-service:
+    build:
+      context: ./services/search-service
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      CATALOG_SERVICE_URL: http://catalog-service:3000
+    depends_on:
+      - catalog-service
 
   recommendations-mongo:
     image: mongo:8
