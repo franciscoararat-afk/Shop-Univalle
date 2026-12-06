@@ -71,4 +71,23 @@ describe('Casos de uso de recomendaciones', () => {
     await expect(service.getRecommendations('u')).resolves.toEqual({ personalized: false, items: [] });
     expect(catalog.products).not.toHaveBeenCalled();
   });
+
+  it('returns more than 20 matching products for the view-all grid', async () => {
+    const preferences: PreferencesRepository = {
+      find: async () => ({ userId: 'u', categories: [], consentedAt: new Date() }),
+      save: async () => undefined,
+      delete: async () => undefined,
+    };
+    const catalog: CatalogReader = {
+      products: async () => Array.from({ length: 25 }, (_, index) => ({
+        id: String(index),
+        name: `Producto ${index}`,
+        category: 'Tecnología',
+        price: 1000,
+        stock: 1,
+      })),
+    };
+    const result = await new GetRecommendationsUseCase(preferences, catalog).execute('u');
+    expect(result.items).toHaveLength(25);
+  });
 });

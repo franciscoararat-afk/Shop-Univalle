@@ -16,8 +16,7 @@ export class GetRecommendationsUseCase {
     const items = products
       .filter((product) => product.active !== false && product.stock > 0)
       .filter((product) => categories.length === 0 || categories.includes(normalizeCategoryName(product.category)))
-      .sort((a, b) => categories.indexOf(normalizeCategoryName(a.category)) - categories.indexOf(normalizeCategoryName(b.category)))
-      .slice(0, 20);
+      .sort((a, b) => categories.indexOf(normalizeCategoryName(a.category)) - categories.indexOf(normalizeCategoryName(b.category)));
     return { personalized: true, items };
   }
 }

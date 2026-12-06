@@ -163,7 +163,7 @@ El script comprueba la conexión a MongoDB y luego inicia frontend, gateway, cat
 
 El script adapta los hostnames internos de Docker Compose a `localhost` para el modo local. Las bases utilizadas por los servicios son `univalle-catalog`, `univalle_users`, `univalle_orders` y `univalle_recommendations`, según las URI de `.env.example`.
 
-**Datos y carga inicial:** el arranque no ejecuta seeds ni crea productos de demostración. MongoDB crea bases y colecciones cuando los servicios guardan datos; por ello, una base puede no aparecer en Compass hasta que haya una escritura. Para ver recomendaciones, primero debe haber productos activos con stock en el catálogo, y cada usuario debe guardar sus propias categorías aceptando el consentimiento desde la interfaz. No se crean preferencias ni consentimientos automáticamente.
+**Datos y carga inicial:** el arranque no ejecuta seeds ni crea productos de demostración. En desarrollo, recomendaciones espera la inicialización de su colección vacía `recommendation_preferences`; las demás bases y colecciones pueden aparecer al guardar datos. Es necesario iniciar MongoDB previamente. Para ver recomendaciones, primero debe haber productos activos con stock en el catálogo, y cada usuario debe guardar sus propias categorías aceptando el consentimiento desde la interfaz. No se crean preferencias ni consentimientos automáticamente.
 
 El User Service incluye un seed de correos de prueba autorizados, separado del arranque normal. Si el equipo necesita esas cuentas para pruebas locales, ejecútalo explícitamente desde la raíz después de iniciar MongoDB:
 

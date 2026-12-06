@@ -12,6 +12,7 @@ import { MongoPreferencesRepository } from './infrastructure/adapters/preference
 import { AuthGuard } from './infrastructure/http/auth.guard.js';
 import { RecommendationsController } from './infrastructure/http/recommendations.controller.js';
 import { PreferencesSchema } from './infrastructure/persistence/preferences-mongo.schema.js';
+import { PreferencesInitializer } from './infrastructure/persistence/preferences-initializer.js';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { PreferencesSchema } from './infrastructure/persistence/preferences-mong
   providers: [
     AuthGuard,
     MongoPreferencesRepository,
+    PreferencesInitializer,
     HttpCatalogReader,
     { provide: PREFERENCES_REPOSITORY, useExisting: MongoPreferencesRepository },
     { provide: CATALOG_READER, useExisting: HttpCatalogReader },

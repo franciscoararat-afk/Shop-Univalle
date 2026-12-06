@@ -56,7 +56,7 @@ El servicio tampoco necesita leer directamente datos de pedidos o pagos.
 4. Después consulta `GET /products` al servicio de catálogo. Selecciona
    productos activos con stock mayor que cero y, si hay categorías elegidas,
    conserva los que coinciden con ellas.
-5. Se muestran hasta **20 productos**, ordenados por el orden de las categorías
+5. Se muestran los productos disponibles, ordenados por el orden de las categorías
    guardadas. La comparación ignora mayúsculas, tildes y espacios al inicio o
    final. Si la selección está vacía, se muestran productos disponibles sin
    filtrar por categoría; esto no es una clasificación por popularidad.
@@ -81,10 +81,18 @@ mongodb://127.0.0.1:27017/univalle_recommendations
 | Database Name | `univalle_recommendations` |
 | Collection Name | `recommendation_preferences` |
 
-No es obligatorio crear la base y la colección manualmente: MongoDB puede
-crearlas al guardar la primera preferencia. Si deseas crearlas desde Compass,
-usa los nombres de la tabla y deja la colección vacía; la aplicación creará los
-documentos cuando el usuario active la función.
+En desarrollo, el servicio espera a que Mongoose inicialice la colección y su
+índice al arrancar. Si la colección no existe, se crea vacía y MongoDB crea la
+base configurada; si ya existe, se conservan sus documentos. Se necesita un
+servidor MongoDB activo: iniciar el servicio no instala ni inicia MongoDB.
+Una conexión sin nombre de base explícito puede usar la base predeterminada de
+la URI, por lo que conviene comprobar `MONGODB_URI`.
+
+No se insertan preferencias ni se da consentimiento automáticamente. Cada
+documento, como el de la captura de Compass, se crea cuando su propio usuario
+guarda sus preferencias. Un arreglo vacío significa que ese usuario aceptó ver
+productos sin filtro por categoría; no es una plantilla necesaria para otros.
+En producción no se fuerza esta inicialización de desarrollo.
 
 Ejemplo **ilustrativo** de un documento:
 
