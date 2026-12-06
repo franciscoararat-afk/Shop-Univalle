@@ -1,6 +1,6 @@
 import { execSync } from 'node:child_process';
 
-const TARGET_PORTS = new Set(['3000', '3002', '3003', '3004', '5173']);
+const TARGET_PORTS = new Set(['3000', '3002', '3003', '3004', '3005', '3006', '5173']);
 
 function freePortsWindows() {
   const output = execSync('netstat -ano -p TCP', { encoding: 'utf8' });
@@ -20,7 +20,7 @@ function freePortsWindows() {
   }
 
   if (pids.size === 0) {
-    console.log('✅ Todos los puertos (3000, 3002, 3003, 3004, 5173) están libres.');
+    console.log('✅ Todos los puertos (3000, 3002, 3003, 3004, 3005, 3006, 5173) están libres.');
     return;
   }
 

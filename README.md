@@ -29,7 +29,7 @@ Shop-Univalle/
 │   ├── user-service/        # Registro y persistencia de usuarios
 │   ├── orders-service/      # Carritos y pedidos
 │   ├── payments-service/    # Pendiente
-│   ├── search-service/      # Pendiente
+│   ├── search-service/      # Sugerencias de búsqueda del catálogo
 │   └── recommendation-service/ # Preferencias y recomendaciones
 │
 ├── compose.yaml             # Orquestación de contenedores
@@ -49,8 +49,9 @@ Shop-Univalle/
 | User Service | Autenticación, perfiles de tienda y direcciones de entrega. | NestJS, MongoDB |
 | Orders Service | Carritos y pedidos independientes por comprador y tienda. | NestJS, MongoDB |
 | Recommendation Service | Recomendaciones por categorías elegidas con consentimiento. | NestJS, MongoDB |
-| Payments, Search | Componentes planificados, todavía sin implementación. | Pendiente |
-| Compose | Frontend, gateway, servicios activos y una BD por servicio. | Docker Compose |
+| Search Service | Sugerencias parciales de productos; consulta el catálogo mediante HTTP. | NestJS |
+| Payments | Componente planificado, todavía sin implementación. | Pendiente |
+| Compose | Frontend, gateway, microservicios y bases de datos de cada servicio con persistencia. | Docker Compose |
 
 ## 🛠️ Tecnologías utilizadas
 
@@ -107,6 +108,7 @@ npm ci --prefix services/catalog-service
 npm ci --prefix services/user-service
 npm ci --prefix services/orders-service
 npm ci --prefix services/recommendation-service
+npm install --prefix services/search-service
 ```
 
 Si `npm ci` informa que el `package.json` y `package-lock.json` no coinciden, no borres el lockfile ni uses `npm audit fix` como solución automática. Comparte el error para actualizar y verificar el lockfile del componente afectado.
@@ -125,7 +127,7 @@ En macOS o Linux:
 cp .env.example .env
 ```
 
-Reemplaza `JWT_SECRET` en `.env` por una clave aleatoria de desarrollo y no compartas ni subas ese archivo. Los servicios locales usan por defecto los puertos 27017 (MongoDB), 3000 (gateway), 3002–3005 (servicios) y 5173 (frontend). Si alguno está ocupado, libéralo o ajusta la configuración correspondiente.
+Reemplaza `JWT_SECRET` en `.env` por una clave aleatoria de desarrollo y no compartas ni subas ese archivo. Los servicios locales usan por defecto los puertos 27017 (MongoDB), 3000 (gateway), 3002–3006 (servicios) y 5173 (frontend). Si alguno está ocupado, libéralo o ajusta la configuración correspondiente.
 
 ### 4. Iniciar MongoDB para desarrollo local
 
@@ -162,6 +164,8 @@ npm run dev
 El script comprueba la conexión a MongoDB y luego inicia frontend, gateway, catálogo, usuarios, pedidos y recomendaciones en una terminal. Abre `http://localhost:5173`. Detén los procesos con `Ctrl+C`.
 
 El script adapta los hostnames internos de Docker Compose a `localhost` para el modo local. Las bases utilizadas por los servicios son `univalle-catalog`, `univalle_users`, `univalle_orders` y `univalle_recommendations`, según las URI de `.env.example`.
+
+El Search Service arranca en el puerto local `3006`, no mantiene una base propia y obtiene productos activos del Catalog Service para construir sugerencias parciales. El API Gateway publica `GET /api/search/suggestions?q=<texto>&profileId=<id>` y lo enruta a `GET /search/suggestions` del servicio; `profileId` es opcional. Para detalles de contrato y capas, consulta [services/search-service/README.md](services/search-service/README.md).
 
 **Datos y carga inicial:** el arranque no ejecuta seeds ni crea productos de demostración. MongoDB crea bases y colecciones cuando los servicios guardan datos; por ello, una base puede no aparecer en Compass hasta que haya una escritura. Para ver recomendaciones, primero debe haber productos activos con stock en el catálogo, y cada usuario debe guardar sus propias categorías aceptando el consentimiento desde la interfaz. No se crean preferencias ni consentimientos automáticamente.
 
@@ -203,6 +207,8 @@ npm run start:dev --prefix services/catalog-service
 
 Pedidos y recomendaciones también pueden iniciarse con `npm run start:dev --prefix services/orders-service` y `npm run start:dev --prefix services/recommendation-service`.
 
+El Search Service puede iniciarse con `npm run start:dev --prefix services/search-service`.
+
 En modo Vite, el frontend reenvía `/api` al gateway en `http://localhost:3000`; el gateway encamina las solicitudes a los servicios locales.
 
 Cada cuenta tiene una tienda en `perfiles` y una lista de direcciones de entrega en `usuarios`. Productos y categorías se vinculan a la tienda del creador. Los administrativos pueden moderar tiendas y productos; no existe un rol `ADMINISTRADOR`. Cada carrito se guarda por comprador y tienda, y el pago usa la dirección seleccionada en el perfil del comprador.
@@ -236,6 +242,8 @@ Para detener los servicios:
 ```bash
 docker compose down
 ```
+
+Search Service no necesita una base de datos propia en Compose: consulta el contenedor `catalog-service`.
 
 **La ejecución requiere tener Docker Desktop instalado y configurado correctamente.**
 
@@ -297,6 +305,7 @@ Cada componente puede contar con su propia documentación técnica:
 - [User Service](./services/user-service/README.md)
 - [Orders Service](./services/orders-service/README.md)
 - [Recommendation Service](./services/recommendation-service/README.md)
+- [Search Service](./services/search-service/README.md)
 
 ## 🤝 Contribución
 
